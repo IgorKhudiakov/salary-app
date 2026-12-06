@@ -70,6 +70,22 @@ header button {
 }
 header button:hover { background: var(--surface-2); }
 
+#pdf-btn {
+  width: auto;
+  padding: 0 12px;
+  height: 38px;
+  border-radius: 19px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  transition: background .15s;
+}
+#pdf-btn:hover { background: var(--surface-2); }
+
 /* ---------- layout ---------- */
 main {
   display: grid;
@@ -113,6 +129,38 @@ section h2 {
   max-height: calc(100vh - 64px - 32px);
   overflow: hidden;
   box-sizing: border-box;
+}
+
+.collapsible-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+}
+.collapsible-header h2 {
+  margin: 0;
+}
+.collapse-toggle {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: background .15s, color .15s;
+  line-height: 1;
+}
+.collapse-toggle:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.collapsible.collapsed {
+  padding-bottom: 16px;
+}
+.collapsible-body {
+  margin-top: 14px;
 }
 
 /* ---------- календарь ---------- */

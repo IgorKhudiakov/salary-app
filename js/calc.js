@@ -99,6 +99,25 @@ function calcDayDetails(day, ctx) {
 
 function calcDayPay(day, ctx) { return calcDayDetails(day, ctx).total }
 
+function getMonthRemaining(monthKey, state) {
+  const month = state.months[monthKey]
+  if (!month) return 0
+
+  const grossSalary = resolveMonthlyField(monthKey, 'grossSalary', state.settings.grossSalary)
+  const vacationRate = resolveMonthlyField(monthKey, 'vacationRate', state.settings.vacationRate)
+  const [y, m] = monthKey.split('-').map(Number)
+  const workDays = countWorkDays(y, m, state.holidays)
+
+  const result = calculateMonth({
+    days: month.days, trips: state.trips, settings: state.settings,
+    officialPayments: month.officialPayments,
+    unofficialPayments: month.unofficialPayments,
+    workDaysInMonth: workDays,
+    grossSalary, vacationRate
+  })
+  return result.remainingGross
+}
+
 function calculateMonth(input) {
   const { days, trips, settings, officialPayments, unofficialPayments,
           workDaysInMonth, grossSalary, vacationRate } = input

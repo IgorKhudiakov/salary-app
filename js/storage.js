@@ -13,7 +13,14 @@ const DEFAULT_DATA = {
     weekendCoeff: 1.5,
     overtimeTripCoeff: 1.5,
     tripDefaultPrice: 4000,
-    tripOvertimeThreshold: 10
+    tripOvertimeThreshold: 10,
+    employeeName: '',
+    pdfColumns: 3,
+    uiCollapsed: {
+      pdfSettings: false,
+      monthSettings: false,
+      payments: false
+    }
   },
   holidays: {},
   trips: [],

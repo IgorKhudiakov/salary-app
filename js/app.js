@@ -1,5 +1,5 @@
 // ============================================================
-// app.js — UI + кнопка синхронизации
+// app.js — UI
 // ============================================================
 
 const CURRENT_MONTH_KEY = 'salary_current_month'
@@ -8,7 +8,7 @@ let state = Storage.load()
 let currentMonth = localStorage.getItem(CURRENT_MONTH_KEY) || formatMonthKey(new Date())
 let showRemainingWithTax = false
 
-// ---------- утилиты ----------
+// ---------- Утилиты ----------
 function formatMonthKey(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
@@ -74,13 +74,41 @@ function el(tag, attrs = {}, ...children) {
   return node
 }
 function todayISO() { return isoDate(new Date()) }
+
+function collapsibleSection(key, title, contentFrag) {
+  const collapsed = state.settings.uiCollapsed?.[key] || false
+  const section = el('section', { class: 'collapsible' + (collapsed ? ' collapsed' : '') })
+
+  const header = el('div', { class: 'collapsible-header' },
+    el('h2', {}, title),
+    el('button', {
+      class: 'collapse-toggle',
+      title: collapsed ? 'Развернуть' : 'Свернуть',
+      onclick: () => {
+        if (!state.settings.uiCollapsed) state.settings.uiCollapsed = {}
+        state.settings.uiCollapsed[key] = !state.settings.uiCollapsed[key]
+        saveAndRender()
+      }
+    }, collapsed ? '▸' : '▾')
+  )
+  section.appendChild(header)
+
+  if (!collapsed) {
+    const body = el('div', { class: 'collapsible-body' })
+    body.appendChild(contentFrag)
+    section.appendChild(body)
+  }
+
+  return section
+}
+
 function wrapSection(frag) {
   const s = document.createElement('section')
   s.appendChild(frag)
   return s
 }
 
-// ---------- наследование ----------
+// ---------- Наследование ----------
 function resolveMonthlyField(monthKey, field, fallback) {
   if (state.months[monthKey]?.[field] != null) return state.months[monthKey][field]
   let [y, m] = monthKey.split('-').map(Number)
@@ -101,7 +129,7 @@ function inheritedFromLabel(monthKey, field) {
   return null
 }
 
-// ---------- рабочие дни ----------
+// ---------- Рабочие дни ----------
 function countWorkDays(year, month, holidays) {
   let count = 0
   const d = new Date(year, month - 1, 1)
@@ -114,7 +142,7 @@ function countWorkDays(year, month, holidays) {
   return count
 }
 
-// ---------- главный рендер ----------
+// ---------- Главный рендер ----------
 function render() {
   const month = ensureMonth(currentMonth)
   const grossSalary = resolveMonthlyField(currentMonth, 'grossSalary', state.settings.grossSalary)
@@ -133,13 +161,49 @@ function render() {
   document.getElementById('month-label').textContent = monthLabel(currentMonth)
   document.getElementById('calendar-block').replaceChildren(renderCalendar(month, result, workDays))
   document.getElementById('side-block').replaceChildren(
-    wrapSection(renderSettings(month, grossSalary, vacationRate)),
-    wrapSection(renderPayments(month)),
+    collapsibleSection('pdfSettings', 'Настройки PDF', renderPdfSettings()),
+    collapsibleSection('monthSettings', 'Настройки месяца', renderSettings(month, grossSalary, vacationRate)),
+    collapsibleSection('payments', 'Выплаты', renderPayments(month)),
     wrapSection(renderSummary(result, workDays))
   )
 }
 
-// ---------- блок настроек ----------
+// ---------- Настройки PDF ----------
+function renderPdfSettings() {
+  const frag = document.createDocumentFragment()
+
+  // ФИО
+  frag.appendChild(el('div', { class: 'field-row' },
+    el('label', {}, 'Фамилия и инициалы'),
+    el('input', {
+      type: 'text',
+      placeholder: 'Иванов И.И.',
+      value: state.settings.employeeName || '',
+      oninput: (e) => { state.settings.employeeName = e.target.value; saveOnly() },
+      onchange: () => saveAndRender()
+    }),
+    el('div', { class: 'hint' }, 'Будет отображаться в PDF')
+  ))
+
+  // Количество колонок в PDF
+  frag.appendChild(el('div', { class: 'field-row' },
+    el('label', {}, 'Колонок в PDF'),
+    el('select', {
+      onchange: (e) => {
+        state.settings.pdfColumns = Number(e.target.value) || 3
+        saveAndRender()
+      }
+    },
+      el('option', { value: '1', selected: state.settings.pdfColumns === 1 }, '1 колонка'),
+      el('option', { value: '2', selected: state.settings.pdfColumns === 2 }, '2 колонки'),
+      el('option', { value: '3', selected: state.settings.pdfColumns === 3 }, '3 колонки')
+    )
+  ))
+
+  return frag
+}
+
+// ---------- Блок настроек ----------
 function renderSettings(month, grossSalary, vacationRate) {
   const frag = document.createDocumentFragment()
   frag.appendChild(el('h2', {}, 'Настройки месяца'))
@@ -192,7 +256,7 @@ function renderSettings(month, grossSalary, vacationRate) {
   return frag
 }
 
-// ---------- редактор праздников ----------
+// ---------- Редактор праздников ----------
 function renderHolidaysEditor() {
   const box = el('details', { class: 'holidays-editor' })
   box.appendChild(el('summary', {}, 'Праздники месяца'))
@@ -242,7 +306,7 @@ function renderHolidaysEditor() {
   return box
 }
 
-// ---------- календарь ----------
+// ---------- Календарь ----------
 function renderCalendar(month, result, workDays) {
   const frag = document.createDocumentFragment()
   frag.appendChild(el('h2', {}, `Календарь месяца · ${workDays} раб. дн.`))
@@ -321,7 +385,7 @@ function renderCalendar(month, result, workDays) {
   return frag
 }
 
-// ---------- модалка редактора дня ----------
+// ---------- Модалка редактора дня ----------
 function openDayEditor(iso, draft = null) {
   const month = ensureMonth(currentMonth)
   const existing = month.days.find(d => d.date === iso)
@@ -673,6 +737,24 @@ function openDayEditor(iso, draft = null) {
   modal.appendChild(actions)
 }
 
+function getPrevMonthRemaining() {
+  const prevKey = shiftMonth(currentMonth, -1)
+  if (!state.months[prevKey]) return 0
+  const month = state.months[prevKey]
+  const grossSalary = resolveMonthlyField(prevKey, 'grossSalary', state.settings.grossSalary)
+  const vacationRate = resolveMonthlyField(prevKey, 'vacationRate', state.settings.vacationRate)
+  const [y, m] = prevKey.split('-').map(Number)
+  const workDays = countWorkDays(y, m, state.holidays)
+  const result = calculateMonth({
+    days: month.days, trips: state.trips, settings: state.settings,
+    officialPayments: month.officialPayments,
+    unofficialPayments: month.unofficialPayments,
+    workDaysInMonth: workDays,
+    grossSalary, vacationRate
+  })
+  return result.remainingGross
+}
+
 function result_dailyBase() {
   const [y, m] = currentMonth.split('-').map(Number)
   const wd = countWorkDays(y, m, state.holidays)
@@ -682,7 +764,7 @@ function result_dailyBase() {
 function result_hourlyBase() { return floor2(result_dailyBase() / 8) }
 function closeModal() { document.getElementById('modal-root').replaceChildren() }
 
-// ---------- выплаты ----------
+// ---------- Выплаты ----------
 function renderPayments(month) {
   const frag = document.createDocumentFragment()
   frag.appendChild(el('h2', {}, 'Выплаты'))
@@ -724,7 +806,7 @@ function renderPaymentList(title, list, onAdd, onRemove) {
   return block
 }
 
-// ---------- money input ----------
+// ---------- Ввод выплат ----------
 function moneyInput({ value, placeholder, nullable = false, onInput, onChange }) {
   const isEmpty = (v) => v == null || v === 0
   return el('input', {
@@ -761,19 +843,19 @@ function moneyInput({ value, placeholder, nullable = false, onInput, onChange })
   })
 }
 
-// ---------- сводка ----------
-function renderSummary(r, workDays) {
+// ---------- Сводка ----------
+function renderSummary(r, workDays, prevRemaining) {
   const frag = document.createDocumentFragment()
   frag.appendChild(el('h2', {}, 'Сводка месяца'))
   const row = (label, value, cls = '') =>
     el('div', { class: 'summary-row ' + cls }, el('span', {}, label), el('span', {}, value))
 
-  frag.appendChild(row('План месяца (gross)', `${fmt(r.planGross)} ₽`))
+  frag.appendChild(row('План месяца', `${fmt(r.planGross)} ₽`))
   frag.appendChild(row('Рабочих дней в месяце', String(workDays)))
   frag.appendChild(row('Отработано часов', `${fmtHours(r.totalHours)} ч`))
   frag.appendChild(row('Получено официально (на руки)', `${fmt(r.officialTakeHome)} ₽`))
-  frag.appendChild(row('  └ начислено (gross)', `${fmt(r.officialGross)} ₽`))
-  frag.appendChild(row('  └ НДФЛ', `${fmt(r.ndfl)} ₽`))
+  frag.appendChild(row('  └ начислено', `${fmt(r.officialGross)} ₽`))
+  frag.appendChild(row('  └ из них НДФЛ', `${fmt(r.ndfl)} ₽`))
   frag.appendChild(row('Получено неофициально', `${fmt(r.unofficialReceived)} ₽`))
   frag.appendChild(row('Итого получено (до вычета)', `${fmt(r.receivedGross)} ₽`))
 
@@ -783,6 +865,15 @@ function renderSummary(r, workDays) {
   frag.appendChild(row('К получению',
     `${r.remainingGross < 0 ? '−' : ''}${fmt(Math.abs(r.remainingGross))} ₽`,
     'total' + (r.remainingGross < 0 ? ' negative' : '')))
+
+  frag.appendChild(row('Остаток/задолженность за предыдущий месяц',
+    `${prevRemaining < 0 ? '−' : ''}${fmt(Math.abs(prevRemaining))} ₽`,
+    prevRemaining < 0 ? 'negative' : ''))
+
+  const totalDue = floor2(r.remainingGross + prevRemaining)
+  frag.appendChild(row('Итого к получению',
+    `${totalDue < 0 ? '−' : ''}${fmt(Math.abs(totalDue))} ₽`,
+    'total' + (totalDue < 0 ? ' negative' : '')))
 
   frag.appendChild(el('div', { class: 'hint', style: 'margin-top:8px' },
     el('button', {
@@ -817,7 +908,20 @@ function renderBar(r) {
   return el('div', {}, bar, legend)
 }
 
-// ---------- синхронизация ----------
+// ---------- Выгрузка в PDF -----------
+document.getElementById('pdf-btn').addEventListener('click', () => {
+  const month = ensureMonth(currentMonth)
+  const [y, m] = currentMonth.split('-').map(Number)
+  const workDays = countWorkDays(y, m, state.holidays)
+  try {
+    exportMonthToPdf(currentMonth, state, workDays)
+  } catch (e) {
+    console.error(e)
+    alert('Ошибка формирования PDF: ' + e.message)
+  }
+})
+
+// ---------- Синхронизация ----------
 function onSyncStatus(status, err) {
   const btn = document.getElementById('sync-btn')
   if (!btn) return
@@ -856,7 +960,7 @@ document.getElementById('sync-btn').addEventListener('click', async () => {
   }
 })
 
-// ---------- навигация ----------
+// ---------- Навигация ----------
 document.getElementById('prev-month').addEventListener('click', () => {
   setCurrentMonth(shiftMonth(currentMonth, -1)); render()
 })
@@ -867,10 +971,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeModal()
 })
 
-// ---------- инициализация Google SDK ----------
+// ---------- Инициализация Google SDK ----------
 window.addEventListener('load', () => {
   if (Drive.isReady()) Drive.init()
 })
 
-// ---------- старт ----------
+// ---------- Старт ----------
 render()
